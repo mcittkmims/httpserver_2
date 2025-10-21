@@ -1,0 +1,18 @@
+services:
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: http-client
+    volumes:
+      - ./content:/app/content
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: http-server
+    ports:
+      - "6969:6969"
+    volumes:
+      - ./content:/app/content
