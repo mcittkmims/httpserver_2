@@ -9,20 +9,63 @@ from concurrent.futures import ThreadPoolExecutor
 import time
 import random
 
-# Naive, unsynchronized request counter to demonstrate race conditions
+# Thread-safe request counter
 # Key: relative file path from server root (e.g., "images/pic.png"); Value: int count
 request_counts = {}
+request_counts_lock = threading.Lock()
 
-def naive_increment_request_count(rel_path: str):
-    """Naively increment the request counter for a file.
+# Rate limiting data structures
+# Key: client IP address; Value: list of timestamps (Unix time) of recent requests
+client_requests = {}
+client_requests_lock = threading.Lock()
 
-    Intentionally introduces a race via read-modify-write and a small sleep
-    to force interleaving across threads.
+# Rate limiting configuration
+RATE_LIMIT_REQUESTS = 5  # Maximum requests per time window
+RATE_LIMIT_WINDOW = 1.0  # Time window in seconds
+
+def is_rate_limited(client_ip: str) -> bool:
+    """Check if a client IP has exceeded the rate limit.
+    
+    Uses a sliding window approach: keeps track of request timestamps
+    and only allows RATE_LIMIT_REQUESTS within RATE_LIMIT_WINDOW seconds.
+    
+    Returns:
+        True if the client should be rate limited (blocked), False otherwise.
+    """
+    global client_requests
+    current_time = time.time()
+    
+    with client_requests_lock:
+        # Get the list of timestamps for this client
+        if client_ip not in client_requests:
+            client_requests[client_ip] = []
+        
+        timestamps = client_requests[client_ip]
+        
+        # Remove timestamps outside the current window (older than RATE_LIMIT_WINDOW seconds)
+        cutoff_time = current_time - RATE_LIMIT_WINDOW
+        timestamps[:] = [ts for ts in timestamps if ts > cutoff_time]
+        
+        # Check if client has exceeded the rate limit
+        if len(timestamps) >= RATE_LIMIT_REQUESTS:
+            # Still add timestamp so continued spam keeps them blocked
+            timestamps.append(current_time)
+            return True
+        
+        # Add current request timestamp
+        timestamps.append(current_time)
+        return False
+
+def increment_request_count(rel_path: str):
+    """Thread-safe increment of the request counter.
+    
+    Uses a lock to ensure atomic read-modify-write operation.
     """
     global request_counts
-    current = request_counts.get(rel_path, 0)
-    time.sleep(0.5)
-    request_counts[rel_path] = current + 1
+    with request_counts_lock:
+        current = request_counts.get(rel_path, 0)
+        # time.sleep(0.5)  # Sleep still here to demonstrate that lock prevents races
+        request_counts[rel_path] = current + 1
 
 
 def get_file_icon(filename):
@@ -120,7 +163,8 @@ def generate_directory_listing(dir_path, relative_path):
                     rel_key = f"{relative_path.strip('/')}/{item.name}"
                 else:
                     rel_key = item.name
-                count = request_counts.get(rel_key, 0)
+                with request_counts_lock:
+                    count = request_counts.get(rel_key, 0)
                 directories.append({
                     'name': item.name,
                     'href': f"{item.name}/",
@@ -135,7 +179,8 @@ def generate_directory_listing(dir_path, relative_path):
                     rel_key = f"{relative_path.strip('/')}/{item.name}"
                 else:
                     rel_key = item.name
-                count = request_counts.get(rel_key, 0)
+                with request_counts_lock:
+                    count = request_counts.get(rel_key, 0)
                 files.append({
                     'name': item.name,
                     'href': item.name,
@@ -182,10 +227,15 @@ def send_response(client_socket, status_code, status_text, content_type, content
     client_socket.send(header + content)
 
 
-def send_error_response(client_socket, status_code, status_text):
+def send_error_response(client_socket, status_code, status_text, error_message=None, path=None):
+    if error_message is None:
+        error_message = 'THE REQUESTED RESOURCE DOES NOT EXIST'
+    if path is None:
+        path = 'FILE NOT FOUND'
+    
     html_content = render_template('error.html', {
-        'error_message': 'THE REQUESTED RESOURCE DOES NOT EXIST',
-        'path': 'FILE NOT FOUND'
+        'error_message': error_message,
+        'path': path
     })
     send_response(client_socket, status_code, status_text, "text/html", html_content)
 
@@ -228,15 +278,15 @@ def handle_request(client_socket, path, serve_dir):
         # Increment counter for directory access
         rel_key = path.strip('/')
         if rel_key:  # Only count directories with a non-empty relative path
-            naive_increment_request_count(rel_key)
+            increment_request_count(rel_key)
         # Generate directory listing
         html_content = generate_directory_listing(full_path, path)
         send_response(client_socket, 200, "OK", "text/html", html_content)
     elif full_path.is_file():
-        # Serve file (naively increment access counter first to demonstrate races)
+        # Serve file (increment access counter with thread-safe operation)
         rel_key = path.strip('/')
         if rel_key:  # Only count files with a non-empty relative path
-            naive_increment_request_count(rel_key)
+            increment_request_count(rel_key)
         serve_file(client_socket, full_path)
     else:
         send_error_response(client_socket, 404, "Not Found")
@@ -244,6 +294,21 @@ def handle_request(client_socket, path, serve_dir):
 
 def handle_client(client_socket, client_address, serve_dir):
     try:
+        # Extract client IP address
+        client_ip = client_address[0]
+        
+        # Check rate limit BEFORE processing the request
+        if is_rate_limited(client_ip):
+            print(f"Rate limit exceeded for {client_ip}")
+            # Send custom 429 rate limit page
+            html_content = render_template('ratelimit.html', {
+                'client_ip': client_ip,
+                'rate_limit': str(RATE_LIMIT_REQUESTS),
+                'time_window': str(RATE_LIMIT_WINDOW)
+            })
+            send_response(client_socket, 429, "Too Many Requests", "text/html", html_content)
+            return
+        
         # Receive request data
         request_data = client_socket.recv(4096).decode('utf-8', errors='ignore')
         
@@ -291,7 +356,7 @@ def start_server(serve_dir, port=6969, max_workers=10):
     
     try:
         server_socket.bind(('', port))
-        server_socket.listen(10)
+        server_socket.listen(100)
         
         print(f"Serving files from: {Path(serve_dir).resolve()}")
         print(f"Server running on port {port}")

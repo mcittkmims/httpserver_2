@@ -3,14 +3,16 @@
 Concurrent HTTP load client
 
 Usage:
-  python client.py <url> <num_requests>
+  python client.py <url> <num_requests> [duration]
 
 Example:
   python client.py http://localhost:6969/images/random1.png 100
+  python client.py http://localhost:6969/images/random1.png 10 10
 
 Sends N GET requests concurrently to the given URL and reports per-request
 timings plus aggregate statistics (successes, failures, latency percentiles,
-throughput).
+throughput). Optional duration parameter specifies the total time (in seconds) 
+over which all requests should be distributed.
 """
 
 import argparse
@@ -65,12 +67,17 @@ def fetch_once(idx: int, url: str, timeout: float) -> Dict[str, Any]:
 	}
 
 
-def run_load(url: str, requests: int, concurrency: int, timeout: float, quiet: bool) -> Dict[str, Any]:
+def run_load(url: str, requests: int, concurrency: int, timeout: float, quiet: bool, delay: float = 0.0) -> Dict[str, Any]:
 	results: List[Dict[str, Any]] = []
 	total_start = time.perf_counter()
 
 	with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as ex:
-		futures = [ex.submit(fetch_once, i, url, timeout) for i in range(1, requests + 1)]
+		futures = []
+		for i in range(1, requests + 1):
+			futures.append(ex.submit(fetch_once, i, url, timeout))
+			if delay > 0 and i < requests:
+				time.sleep(delay)
+		
 		for fut in concurrent.futures.as_completed(futures):
 			res = fut.result()
 			results.append(res)
@@ -88,7 +95,7 @@ def summarize(results: List[Dict[str, Any]], total_elapsed: float) -> None:
 	latencies = [r["elapsed"] for r in results]
 	successes = sum(1 for r in results if r["success"])
 	failures = len(results) - successes
-	throughput = len(results) / total_elapsed if total_elapsed > 0 else float("inf")
+	throughput = successes / total_elapsed if total_elapsed > 0 else float("inf")
 
 	def pct(p: float) -> float:
 		if not latencies:
@@ -118,6 +125,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
 	parser = argparse.ArgumentParser(description="Concurrent HTTP load client")
 	parser.add_argument("url", help="Target URL (e.g., http://localhost:6969/images/random1.png)")
 	parser.add_argument("requests", type=int, help="Total number of requests to send")
+	parser.add_argument("duration", type=float, nargs="?", default=0.0, 
+	                    help="Total time in seconds to distribute all requests over (default: 0.0 for immediate)")
 	return parser.parse_args(argv)
 
 
@@ -127,6 +136,12 @@ def main(argv: List[str]) -> int:
 		print("requests must be > 0", file=sys.stderr)
 		return 2
 
+	# Calculate delay between requests based on duration
+	if args.duration > 0 and args.requests > 1:
+		delay = args.duration / (args.requests - 1)
+	else:
+		delay = 0.0
+
 	concurrency = min(32, args.requests)
 	timeout = 10.0
 	quiet = False
@@ -135,8 +150,10 @@ def main(argv: List[str]) -> int:
 	print(f"Requests:     {args.requests}")
 	print(f"Concurrency:  {concurrency}")
 	print(f"Timeout:      {timeout}s")
+	if args.duration > 0:
+		print(f"Duration:     {args.duration}s (delay: {delay:.3f}s between requests)")
 
-	run_result = run_load(args.url, args.requests, concurrency, timeout, quiet)
+	run_result = run_load(args.url, args.requests, concurrency, timeout, quiet, delay)
 	summarize(run_result["results"], run_result["total_elapsed"])
 	return 0
 

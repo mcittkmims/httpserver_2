@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>/// ERROR 429 - RATE LIMIT EXCEEDED ///</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap");
+
+      body {
+        font-family: "Courier Prime", "Courier New", monospace;
+        margin: 0;
+        padding: 20px;
+        background: #0c0c0c;
+        color: #ff0000;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        min-height: 100vh;
+      }
+
+      .container {
+        width: 900px;
+        max-width: 90%;
+        background: #1a1a1a;
+        border: 2px solid #660000;
+        border-radius: 0;
+        box-shadow: 0 0 20px rgba(255, 0, 0, 0.3);
+        height: 600px;
+        display: flex;
+        flex-direction: column;
+        animation: pulse 2s ease-in-out infinite;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          box-shadow: 0 0 20px rgba(255, 0, 0, 0.3);
+        }
+        50% {
+          box-shadow: 0 0 30px rgba(255, 0, 0, 0.5);
+        }
+      }
+
+      .header {
+        background: #000;
+        color: #ff0000;
+        padding: 15px;
+        border-bottom: 2px solid #660000;
+        flex-shrink: 0;
+      }
+
+      .header h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        animation: blink 1.5s ease-in-out infinite;
+      }
+
+      @keyframes blink {
+        0%,
+        49%,
+        100% {
+          opacity: 1;
+        }
+        50%,
+        99% {
+          opacity: 0.3;
+        }
+      }
+
+      .breadcrumb {
+        font-size: 12px;
+        margin-top: 5px;
+        color: #ff6666;
+      }
+
+      .file-list {
+        padding: 0;
+        margin: 0;
+        background: #1a1a1a;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+      }
+
+      .error-content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px;
+        text-align: center;
+      }
+
+      .error-icon {
+        font-size: 80px;
+        margin-bottom: 20px;
+        animation: shake 0.5s ease-in-out infinite;
+      }
+
+      @keyframes shake {
+        0%,
+        100% {
+          transform: translateX(0);
+        }
+        25% {
+          transform: translateX(-5px);
+        }
+        75% {
+          transform: translateX(5px);
+        }
+      }
+
+      .error-message {
+        font-size: 16px;
+        color: #ff0000;
+        margin-bottom: 20px;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      .error-details {
+        font-size: 13px;
+        color: #ff6666;
+        margin-bottom: 30px;
+        line-height: 1.6;
+      }
+
+      .info-box {
+        background: #2a1a1a;
+        border: 1px solid #660000;
+        padding: 20px;
+        margin: 20px 0;
+        text-align: left;
+        max-width: 500px;
+      }
+
+      .info-box .label {
+        color: #ff6666;
+        font-size: 11px;
+        text-transform: uppercase;
+        margin-bottom: 5px;
+      }
+
+      .info-box .value {
+        color: #ff0000;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .info-item {
+        margin-bottom: 15px;
+      }
+
+      .info-item:last-child {
+        margin-bottom: 0;
+      }
+
+      .file-item {
+        display: flex;
+        align-items: center;
+        padding: 8px 15px;
+        border-top: 1px solid #660000;
+        font-family: monospace;
+        font-size: 14px;
+        flex-shrink: 0;
+      }
+
+      .file-item:hover {
+        background-color: #2a1a1a;
+        box-shadow: inset 0 0 10px rgba(255, 0, 0, 0.1);
+      }
+
+      .file-icon {
+        width: 20px;
+        margin-right: 15px;
+        text-align: center;
+        color: #ffaa00;
+      }
+
+      .file-name {
+        flex: 1;
+      }
+
+      .file-name a {
+        text-decoration: none;
+        color: #ff6666;
+        font-weight: 400;
+      }
+
+      .file-name a:hover {
+        color: #ffff00;
+        text-shadow: 0 0 5px #ffff00;
+      }
+
+      .file-size {
+        color: #888;
+        font-size: 12px;
+        min-width: 80px;
+        text-align: right;
+        font-family: monospace;
+      }
+
+      .warning-text {
+        color: #ffaa00;
+        font-size: 12px;
+        margin-top: 20px;
+        animation: blink-slow 3s ease-in-out infinite;
+      }
+
+      @keyframes blink-slow {
+        0%,
+        90%,
+        100% {
+          opacity: 1;
+        }
+        95% {
+          opacity: 0.3;
+        }
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 2px,
+          rgba(255, 0, 0, 0.03) 2px,
+          rgba(255, 0, 0, 0.03) 4px
+        );
+        pointer-events: none;
+        z-index: 1000;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>/// ERROR 429 - RATE LIMIT EXCEEDED ///</h1>
+        <div class="breadcrumb">${client_ip}</div>
+      </div>
+      <div class="file-list">
+        <div class="error-content">
+          <div class="error-icon">⚠</div>
+          <div class="error-message">[!] TOO MANY REQUESTS DETECTED [!]</div>
+          <div class="error-details">
+            Your IP address has exceeded the maximum request rate limit.<br />
+            Please wait before making additional requests.
+          </div>
+
+          <div class="info-box">
+            <div class="info-item">
+              <div class="label">RATE LIMIT:</div>
+              <div class="value">
+                ${rate_limit} requests per ${time_window} second(s)
+              </div>
+            </div>
+            <div class="info-item">
+              <div class="label">YOUR IP ADDRESS:</div>
+              <div class="value">${client_ip}</div>
+            </div>
+            <div class="info-item">
+              <div class="label">STATUS CODE:</div>
+              <div class="value">HTTP 429 - TOO MANY REQUESTS</div>
+            </div>
+          </div>
+
+          <div class="warning-text">▸ PLEASE WAIT AND TRY AGAIN ◂</div>
+        </div>
+
+        <div class="file-item">
+          <div class="file-icon">&lt;</div>
+          <div class="file-name">
+            <a href="/">.. [RETURN TO ROOT]</a>
+          </div>
+          <div class="file-size">---</div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
