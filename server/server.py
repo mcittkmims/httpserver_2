@@ -7,7 +7,6 @@ from pathlib import Path
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import time
-import random
 
 # Thread-safe request counter
 # Key: relative file path from server root (e.g., "images/pic.png"); Value: int count
@@ -58,13 +57,12 @@ def is_rate_limited(client_ip: str) -> bool:
 
 def increment_request_count(rel_path: str):
     """Thread-safe increment of the request counter.
-    
+
     Uses a lock to ensure atomic read-modify-write operation.
     """
     global request_counts
     with request_counts_lock:
         current = request_counts.get(rel_path, 0)
-        # time.sleep(0.5)  # Sleep still here to demonstrate that lock prevents races
         request_counts[rel_path] = current + 1
 
 
@@ -356,7 +354,7 @@ def start_server(serve_dir, port=6969, max_workers=10):
     
     try:
         server_socket.bind(('', port))
-        server_socket.listen(100)
+        server_socket.listen(10)
         
         print(f"Serving files from: {Path(serve_dir).resolve()}")
         print(f"Server running on port {port}")
