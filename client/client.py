@@ -22,6 +22,8 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import socket
+from datetime import datetime
 from typing import Dict, Any, List
 
 
@@ -70,6 +72,7 @@ def fetch_once(idx: int, url: str, timeout: float) -> Dict[str, Any]:
 def run_load(url: str, requests: int, concurrency: int, timeout: float, quiet: bool, delay: float = 0.0) -> Dict[str, Any]:
 	results: List[Dict[str, Any]] = []
 	total_start = time.perf_counter()
+	start_time = datetime.now()
 
 	with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as ex:
 		futures = []
@@ -88,10 +91,11 @@ def run_load(url: str, requests: int, concurrency: int, timeout: float, quiet: b
 					print(f"#{res['index']:>4}  FAIL  {res['elapsed']*1000:8.2f} ms  {res.get('error','')} ")
 
 	total_elapsed = time.perf_counter() - total_start
-	return {"results": results, "total_elapsed": total_elapsed}
+	end_time = datetime.now()
+	return {"results": results, "total_elapsed": total_elapsed, "start_time": start_time, "end_time": end_time}
 
 
-def summarize(results: List[Dict[str, Any]], total_elapsed: float) -> None:
+def summarize(results: List[Dict[str, Any]], total_elapsed: float, start_time: datetime, end_time: datetime) -> None:
 	latencies = [r["elapsed"] for r in results]
 	successes = sum(1 for r in results if r["success"])
 	failures = len(results) - successes
@@ -105,6 +109,8 @@ def summarize(results: List[Dict[str, Any]], total_elapsed: float) -> None:
 
 	print("\nSummary")
 	print("-------")
+	print(f"Start time:       {start_time.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]}")
+	print(f"End time:         {end_time.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]}")
 	print(f"Total requests:   {len(results)}")
 	print(f"Successful:       {successes}")
 	print(f"Failed:           {failures}")
@@ -146,6 +152,17 @@ def main(argv: List[str]) -> int:
 	timeout = 10.0
 	quiet = False
 
+	# Get client IP address
+	try:
+		# Connect to a public DNS server to determine outbound IP
+		s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+		s.connect(("8.8.8.8", 80))
+		client_ip = s.getsockname()[0]
+		s.close()
+	except Exception:
+		client_ip = "unknown"
+
+	print(f"Client IP:    {client_ip}")
 	print(f"Target:       {args.url}")
 	print(f"Requests:     {args.requests}")
 	print(f"Concurrency:  {concurrency}")
@@ -154,7 +171,7 @@ def main(argv: List[str]) -> int:
 		print(f"Duration:     {args.duration}s (delay: {delay:.3f}s between requests)")
 
 	run_result = run_load(args.url, args.requests, concurrency, timeout, quiet, delay)
-	summarize(run_result["results"], run_result["total_elapsed"])
+	summarize(run_result["results"], run_result["total_elapsed"], run_result["start_time"], run_result["end_time"])
 	return 0
 
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import time
+import random
 
 # Thread-safe request counter
 # Key: relative file path from server root (e.g., "images/pic.png"); Value: int count
@@ -63,6 +64,7 @@ def increment_request_count(rel_path: str):
     global request_counts
     with request_counts_lock:
         current = request_counts.get(rel_path, 0)
+        # time.sleep(0.5)  # Sleep still here to demonstrate that lock prevents races
         request_counts[rel_path] = current + 1
 
 
