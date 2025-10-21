@@ -1,19 +1,6 @@
-#!/usr/bin/env python3
-"""
-Concurrent HTTP load client
-
-Usage:
-  python client.py <url> <num_requests> [duration]
-
-Example:
-  python client.py http://localhost:6969/images/random1.png 100
-  python client.py http://localhost:6969/images/random1.png 10 10
-
-Sends N GET requests concurrently to the given URL and reports per-request
-timings plus aggregate statistics (successes, failures, latency percentiles,
-throughput). Optional duration parameter specifies the total time (in seconds) 
-over which all requests should be distributed.
-"""
+# Example
+# python client.py http://localhost:6969/images/random1.png 100
+# python client.py http://localhost:6969/images/random1.png 10 10
 
 import argparse
 import concurrent.futures

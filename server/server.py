@@ -7,30 +7,23 @@ from pathlib import Path
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import time
-import random
 
-# Thread-safe request counter
-# Key: relative file path from server root (e.g., "images/pic.png"); Value: int count
 request_counts = {}
 request_counts_lock = threading.Lock()
 
-# Rate limiting data structures
-# Key: client IP address; Value: list of timestamps (Unix time) of recent requests
+
 client_requests = {}
 client_requests_lock = threading.Lock()
 
 # Rate limiting configuration
-RATE_LIMIT_REQUESTS = 5  # Maximum requests per time window
-RATE_LIMIT_WINDOW = 1.0  # Time window in seconds
+RATE_LIMIT_REQUESTS = 5
+RATE_LIMIT_WINDOW = 1.0
 
 def is_rate_limited(client_ip: str) -> bool:
     """Check if a client IP has exceeded the rate limit.
     
     Uses a sliding window approach: keeps track of request timestamps
     and only allows RATE_LIMIT_REQUESTS within RATE_LIMIT_WINDOW seconds.
-    
-    Returns:
-        True if the client should be rate limited (blocked), False otherwise.
     """
     global client_requests
     current_time = time.time()
@@ -64,7 +57,6 @@ def increment_request_count(rel_path: str):
     global request_counts
     with request_counts_lock:
         current = request_counts.get(rel_path, 0)
-        # time.sleep(0.5)  # Sleep still here to demonstrate that lock prevents races
         request_counts[rel_path] = current + 1
 
 
